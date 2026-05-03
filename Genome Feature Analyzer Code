@@ -1,0 +1,103 @@
+import re
+
+class GenomeAnalyzer:
+    def __init__(self, sequence):
+        self.sequence = sequence.upper()
+        self.length = len(sequence)
+
+    # -------------------------------
+    # 1. GC Content
+    # -------------------------------
+    def gc_content(self):
+        g = self.sequence.count('G')
+        c = self.sequence.count('C')
+        return ((g + c) / self.length) * 100
+
+    # -------------------------------
+    # 2. AT and GC Skew
+    # -------------------------------
+    def gc_skew(self):
+        g = self.sequence.count('G')
+        c = self.sequence.count('C')
+        return (g - c) / (g + c) if (g + c) != 0 else 0
+
+    def at_skew(self):
+        a = self.sequence.count('A')
+        t = self.sequence.count('T')
+        return (a - t) / (a + t) if (a + t) != 0 else 0
+
+    # -------------------------------
+    # 3. Sliding Window Analysis
+    # -------------------------------
+    def sliding_window_gc(self, window_size=100):
+        results = []
+        for i in range(0, self.length - window_size + 1):
+            window = self.sequence[i:i + window_size]
+            g = window.count('G')
+            c = window.count('C')
+            gc = ((g + c) / window_size) * 100
+            results.append((i, gc))
+        return results
+
+    # -------------------------------
+    # 4. CpG Island Detection
+    # Criteria:
+    # GC content > 50%
+    # Observed/Expected CpG ratio > 0.6
+    # Length >= 200 bp
+    # -------------------------------
+    def find_cpg_islands(self, window_size=200):
+        islands = []
+
+        for i in range(0, self.length - window_size + 1):
+            window = self.sequence[i:i + window_size]
+
+            g = window.count('G')
+            c = window.count('C')
+            cg = len(re.findall('CG', window))
+
+            gc_content = (g + c) / window_size
+
+            expected = (g * c) / window_size if window_size != 0 else 0
+            obs_exp = (cg / expected) if expected != 0 else 0
+
+            if gc_content > 0.5 and obs_exp > 0.6:
+                islands.append((i, i + window_size, gc_content, obs_exp))
+
+        return islands
+
+    # -------------------------------
+    # 5. Promoter Detection (TATA box)
+    # TATAAA motif approx promoter region
+    # -------------------------------
+    def find_promoters(self):
+        promoters = []
+        for match in re.finditer(r'TATAAA', self.sequence):
+            start = match.start()
+            end = match.end()
+            promoters.append((start, end))
+        return promoters
+
+
+# -------------------------------
+# Example Usage
+# -------------------------------
+if __name__ == "__main__":
+    dna_sequence = input("Enter DNA sequence: ").strip()
+
+    analyzer = GenomeAnalyzer(dna_sequence)
+
+    print("\n--- Genome Analysis Results ---")
+    print(f"GC Content: {analyzer.gc_content():.2f}%")
+    print(f"GC Skew: {analyzer.gc_skew():.4f}")
+    print(f"AT Skew: {analyzer.at_skew():.4f}")
+
+    print("\nCpG Islands:")
+    cpg_islands = analyzer.find_cpg_islands()
+    for island in cpg_islands:
+        print(f"Start: {island[0]}, End: {island[1]}, GC: {island[2]:.2f}, Obs/Exp: {island[3]:.2f}")
+
+    print("\nPromoter Regions (TATA box):")
+    promoters = analyzer.find_promoters()
+    for promoter in promoters:
+        print(f"Start: {promoter[0]}, End: {promoter[1]}")
